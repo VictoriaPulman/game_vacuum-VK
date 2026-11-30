@@ -992,22 +992,23 @@ button { font-family: inherit; }
   }
 }
 
-@media (min-width: 820px) {
+@media (min-width: 720px) {
   .app {
-    padding: 16px 24px 80px 24px;
+    padding: 16px 20px 70px 20px;
     justify-content: center;
   }
 
-  /* На ПК ставим доску слева, а кнопку «Ждать» и статистику — справа сбоку */
   #game-screen.screen {
-    width: min(860px, 95vw);
+    width: 100%;
+    max-width: 780px;
     display: grid;
-    grid-template-columns: minmax(0, 440px) minmax(260px, 1fr);
+    grid-template-columns: minmax(0, 420px) minmax(240px, 1fr);
+    grid-template-rows: auto auto auto;
     grid-template-areas:
-      "topbar side-wait"
+      "topbar side-stats"
       "arena  side-stats"
-      "arena  side-hint";
-    column-gap: 24px;
+      "wait   side-hint";
+    column-gap: 20px;
     align-items: start;
   }
 
@@ -1021,9 +1022,8 @@ button { font-family: inherit; }
   }
 
   #game-screen .wait-btn {
-    grid-area: side-wait;
-    margin-top: 0;
-    min-height: 60px;
+    grid-area: wait;
+    margin-top: 12px;
   }
 
   #game-screen .status-card {
@@ -1034,7 +1034,9 @@ button { font-family: inherit; }
   #game-screen .game-hint {
     grid-area: side-hint;
     margin-top: 12px;
-    text-align: left;
+    text-align: center;
   }
 }
+
+
 
