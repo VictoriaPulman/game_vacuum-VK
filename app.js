@@ -1082,6 +1082,27 @@ resetStatsBtn.addEventListener('click', () => {
   updateStatusCard();
 });
 
+const shareRankBtn = document.getElementById('shareRankBtn');
+if (shareRankBtn) {
+  shareRankBtn.addEventListener('click', () => {
+    const rankIndex = getRankIndex(wins, totalGames);
+    const rankTitle = RANKS[rankIndex].name;
+    const winRate = totalGames > 0 ? Math.round((wins / totalGames) * 100) : 0;
+    const message = `Моё звание в игре «Bonita: Clean Sweep» — «${rankTitle}»! 🐾\nСпасено Бонь: ${wins} из ${totalGames} (${winRate}%). Попробуй увернуться от роботов-пылесосов:`;
+
+    if (window.vkBridge) {
+      vkBridge.send('VKWebAppShowWallPostBox', {
+        message,
+        attachments: 'https://vk.com/app54931455'
+      }).catch(() => {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(`${message} https://vk.com/app54931455`).then(() => {
+        alert('Текст достижения скопирован в буфер обмена!');
+      }).catch(() => {});
+    }
+  });
+}
+
 startBtn.addEventListener('click', () => {
   if (startBtn.disabled) return;
   startBtn.disabled = true;
