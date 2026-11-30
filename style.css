@@ -983,12 +983,12 @@ button { font-family: inherit; }
 }
 
 /* ============================================================
-   Адаптация для ВК: сбоку на ПК (от 820px) + запас под баннер на телефоне
+   Адаптация для ВК: сбоку на ПК (от 720px) + запас под баннер на телефоне
    ============================================================ */
 
-@media (max-width: 819px) {
+@media (max-width: 719px) {
   .app {
-    padding-bottom: 90px; /* Запас снизу под рекламный баннер в мобильном ВК */
+    padding-bottom: 90px;
   }
 }
 
@@ -1034,9 +1034,7 @@ button { font-family: inherit; }
   #game-screen .game-hint {
     grid-area: side-hint;
     margin-top: 12px;
-    text-align: center;
+    text-align: center !important;
   }
 }
-
-
 
