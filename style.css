@@ -981,3 +981,60 @@ button { font-family: inherit; }
   .site-footer { margin-top: 10px; font-size: 11.5px; }
   .rank-toast { top: 20px; font-size: 12px; padding: 11px 13px; }
 }
+
+/* ============================================================
+   Адаптация для ВК: сбоку на ПК (от 820px) + запас под баннер на телефоне
+   ============================================================ */
+
+@media (max-width: 819px) {
+  .app {
+    padding-bottom: 90px; /* Запас снизу под рекламный баннер в мобильном ВК */
+  }
+}
+
+@media (min-width: 820px) {
+  .app {
+    padding: 16px 24px 80px 24px;
+    justify-content: center;
+  }
+
+  /* На ПК ставим доску слева, а кнопку «Ждать» и статистику — справа сбоку */
+  #game-screen.screen {
+    width: min(860px, 95vw);
+    display: grid;
+    grid-template-columns: minmax(0, 440px) minmax(260px, 1fr);
+    grid-template-areas:
+      "topbar side-wait"
+      "arena  side-stats"
+      "arena  side-hint";
+    column-gap: 24px;
+    align-items: start;
+  }
+
+  #game-screen .topbar {
+    grid-area: topbar;
+    margin-bottom: 12px;
+  }
+
+  #game-screen .arena {
+    grid-area: arena;
+  }
+
+  #game-screen .wait-btn {
+    grid-area: side-wait;
+    margin-top: 0;
+    min-height: 60px;
+  }
+
+  #game-screen .status-card {
+    grid-area: side-stats;
+    margin-top: 0;
+  }
+
+  #game-screen .game-hint {
+    grid-area: side-hint;
+    margin-top: 12px;
+    text-align: left;
+  }
+}
+
