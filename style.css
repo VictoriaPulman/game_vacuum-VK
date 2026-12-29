@@ -439,6 +439,54 @@ button { font-family: inherit; }
 
 .cell:focus-visible { box-shadow: inset 0 0 0 3px var(--pink-dark); }
 
+#tutorialTooltip {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(278px, calc(100vw - 24px));
+  padding: 11px 15px;
+  background: #fff;
+  color: #442535;
+  border: 2px solid #D83B73;
+  border-radius: 16px;
+  box-shadow: 0 6px 20px rgba(94, 31, 57, .2);
+  font-size: clamp(15px, 3.8vw, 17px);
+  font-weight: 700;
+  line-height: 1.32;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .18s ease, visibility 0s .18s;
+}
+
+#tutorialTooltip[aria-hidden="false"] {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+#tutorialTooltip::after {
+  content: "";
+  position: absolute;
+  left: var(--arrow-x);
+  top: 100%;
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-right: 2px solid #D83B73;
+  border-bottom: 2px solid #D83B73;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+#tutorialTooltip[data-placement="below"]::after {
+  top: 0;
+  transform: translate(-50%, -50%) rotate(225deg);
+}
+
+.piece.vacuum.tutorial-pulse { border-radius: 50%; }
+
 .tutorial-pulse {
   outline: 3px solid #D83B73;
   outline-offset: -3px;

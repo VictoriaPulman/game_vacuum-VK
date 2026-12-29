@@ -126,11 +126,15 @@ const speechIndex = {};
 
 let totalGames = readStat('totalGames');
 let tutorialStep = 0;
+const tooltip = document.getElementById('tutorialTooltip');
+let tooltipTarget = null;
+let tooltipPlacement;
+let tooltipFrame;
 const tutorialMessages = [
-  'Обучение (1/4): Нажми на мигающую клетку — Боня ходит только по диагонали!',
-  'Обучение (2/4): Пылесосы тоже ездят по диагонали! Не вставай вплотную к ним — сделай безопасный шаг.',
-  'Обучение (3/4): Если опасно идти — жми мигающую кнопку «Ждать», чтобы пропустить ход!',
-  'Обучение (4/4): Цель — добежать до верхнего ряда с сердечками ♥. Вперёд!'
+  'Нажми сюда — Боня ходит только по диагонали!',
+  'Осторожно! Пылесосы тоже ездят по диагонали — не вставай вплотную',
+  'Если опасно идти — жми «Ждать», чтобы пропустить ход!',
+  'Цель: добеги до верхнего ряда с сердечками ♥!'
 ];
 let wins = readStat('wins');
 
@@ -631,10 +635,65 @@ function syncPieces(instant) {
   }
 }
 
+function updateTooltipPosition() {
+  if (!tooltipTarget) return;
+  const rect = tooltipTarget.getBoundingClientRect();
+  const { width, height } = tooltip.getBoundingClientRect();
+  const margin = 12;
+  const gap = 14;
+  const center = rect.left + rect.width / 2;
+  const above = rect.top - gap - margin;
+  const below = window.innerHeight - rect.bottom - gap - margin;
+  const useAbove = tooltipPlacement === 'above'
+    ? above >= height || above > below
+    : below < height && above > below;
+  const left = Math.max(margin, Math.min(center - width / 2, window.innerWidth - width - margin));
+  const top = useAbove ? rect.top - gap - height : rect.bottom + gap;
+  tooltip.dataset.placement = useAbove ? 'above' : 'below';
+  tooltip.style.left = left + 'px';
+  tooltip.style.top = Math.max(margin, Math.min(top, window.innerHeight - height - margin)) + 'px';
+  tooltip.style.setProperty('--arrow-x', Math.max(18, Math.min(center - left - 2, width - 22)) + 'px');
+}
+
+function positionTutorialTooltip(targetEl, text, placement) {
+  tooltipTarget = targetEl;
+  tooltipPlacement = placement;
+  tooltip.textContent = text;
+  tooltip.setAttribute('aria-hidden', 'false');
+  updateTooltipPosition();
+  // Следим за появлением поля и перемещением робота до конца анимации.
+  const arenaMoving = gameScreen.classList.contains('appearing');
+  if (arenaMoving || targetEl.classList.contains('vacuum')) {
+    const until = performance.now() + (arenaMoving ? 650 : 320);
+    tooltipFrame = requestAnimationFrame(function follow(now) {
+      updateTooltipPosition();
+      if (now < until) tooltipFrame = requestAnimationFrame(follow);
+    });
+  }
+}
+
+window.addEventListener('resize', updateTooltipPosition);
+window.addEventListener('scroll', updateTooltipPosition, true);
+if (window.ResizeObserver) new ResizeObserver(updateTooltipPosition).observe(gameScreen);
+
+function hideTutorialTooltip() {
+  cancelAnimationFrame(tooltipFrame);
+  tooltipTarget = null;
+  tooltip.setAttribute('aria-hidden', 'true');
+  document.querySelectorAll('.tutorial-pulse').forEach(el => el.classList.remove('tutorial-pulse'));
+}
+
+document.addEventListener('click', () => {
+  if (tutorialStep === 4) {
+    tutorialStep = 0;
+    hideTutorialTooltip();
+  }
+}, true);
+
 function clearHighlights() {
-  waitBtn.classList.remove('tutorial-pulse');
+  hideTutorialTooltip();
   for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) cellEls[r][c].classList.remove('available', 'tutorial-pulse');
+    for (let c = 0; c < SIZE; c++) cellEls[r][c].classList.remove('available');
   }
 }
 
@@ -643,7 +702,9 @@ function highlightBonyaMoves() {
   for (const move of bonyaMoves(state)) {
     cellEls[move.row][move.col].classList.add('available');
     if (tutorialStep === 1) {
-      cellEls[move.row][move.col].classList.add('tutorial-pulse');
+      const cell = cellEls[move.row][move.col];
+      cell.classList.add('tutorial-pulse');
+      positionTutorialTooltip(cell, tutorialMessages[0], 'above');
       break;
     }
   }
@@ -653,22 +714,26 @@ function resumePlayerTurn(waited) {
   state.turn = 'bonya';
   if (tutorialStep && !(tutorialStep === 2 && waited)) tutorialStep++;
   highlightBonyaMoves();
-  if (tutorialStep) {
-    speechEl.textContent = tutorialMessages[tutorialStep - 1];
-    if (tutorialStep === 3) waitBtn.classList.add('tutorial-pulse');
-    if (tutorialStep === 4) {
-      cellEls[0].forEach((cell, col) => {
-        if (isDark(0, col)) cell.classList.add('tutorial-pulse');
-      });
-      tutorialStep = 0;
-    }
-  } else {
-    updateContextSpeech();
+  updateContextSpeech();
+  if (tutorialStep === 2) {
+    const distance = v => Math.hypot(v.row - state.bonya.row, v.col - state.bonya.col);
+    const nearest = state.vacuums.reduce((a, b) => distance(a) <= distance(b) ? a : b);
+    const robot = pieceEls.vacuums[state.vacuums.indexOf(nearest)];
+    robot.classList.add('tutorial-pulse');
+    positionTutorialTooltip(robot, tutorialMessages[1], 'below');
+  } else if (tutorialStep === 3) {
+    waitBtn.classList.add('tutorial-pulse');
+    positionTutorialTooltip(waitBtn, tutorialMessages[2], 'above');
+  } else if (tutorialStep === 4) {
+    const finish = cellEls[0].filter((cell, col) => isDark(0, col));
+    finish.forEach(cell => cell.classList.add('tutorial-pulse'));
+    positionTutorialTooltip(finish[Math.floor(finish.length / 2)], tutorialMessages[3], 'below');
   }
   updateWaitButton();
 }
 
 function startGame() {
+  hideTutorialTooltip();
   tutorialStep = totalGames === 0 ? 1 : 0;
   clearTimeout(aiTimer);
   clearTimeout(captureTimer);
@@ -698,8 +763,7 @@ function startGame() {
   pieceEls.bonya.classList.remove('caught');
   highlightBonyaMoves();
 
-  if (tutorialStep) speechEl.textContent = tutorialMessages[0];
-  else say('start');
+  say('start');
   updateStatusCard();
   updateWaitButton();
 }
@@ -767,7 +831,7 @@ function handlePlayerMove(move) {
   }
 
   state.turn = 'vacuum';
-  if (!tutorialStep) updateContextSpeech();
+  updateContextSpeech();
   updateWaitButton();
   aiTimer = setTimeout(makeAiMove, 520);
 }
@@ -1056,7 +1120,7 @@ if (finaleSaveBtn) {
 waitBtn.addEventListener('click', () => {
   if (waitBtn.disabled || !state || state.over || state.turn !== 'bonya') return;
 
-  if (!tutorialStep) say('wait');
+  say('wait');
   clearHighlights();
   state.turn = 'vacuum';
   updateWaitButton();
