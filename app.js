@@ -125,6 +125,13 @@ let finaleDone = null;     // что показать после проезда
 const speechIndex = {};
 
 let totalGames = readStat('totalGames');
+let tutorialStep = 0;
+const tutorialMessages = [
+  'Обучение (1/4): Нажми на мигающую клетку — Боня ходит только по диагонали!',
+  'Обучение (2/4): Пылесосы тоже ездят по диагонали! Не вставай вплотную к ним — сделай безопасный шаг.',
+  'Обучение (3/4): Если опасно идти — жми мигающую кнопку «Ждать», чтобы пропустить ход!',
+  'Обучение (4/4): Цель — добежать до верхнего ряда с сердечками ♥. Вперёд!'
+];
 let wins = readStat('wins');
 
 /* ============================================================
@@ -369,7 +376,7 @@ function updateWaitButton() {
     !gameScreen.classList.contains('appearing') &&
     !inputLocked &&
     !!state && !state.over && state.turn === 'bonya';
-  waitBtn.disabled = !active;
+  waitBtn.disabled = !active || tutorialStep === 1;
 }
 
 /* ============================================================
@@ -625,8 +632,9 @@ function syncPieces(instant) {
 }
 
 function clearHighlights() {
+  waitBtn.classList.remove('tutorial-pulse');
   for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) cellEls[r][c].classList.remove('available');
+    for (let c = 0; c < SIZE; c++) cellEls[r][c].classList.remove('available', 'tutorial-pulse');
   }
 }
 
@@ -634,10 +642,34 @@ function highlightBonyaMoves() {
   clearHighlights();
   for (const move of bonyaMoves(state)) {
     cellEls[move.row][move.col].classList.add('available');
+    if (tutorialStep === 1) {
+      cellEls[move.row][move.col].classList.add('tutorial-pulse');
+      break;
+    }
   }
 }
 
+function resumePlayerTurn(waited) {
+  state.turn = 'bonya';
+  if (tutorialStep && !(tutorialStep === 2 && waited)) tutorialStep++;
+  highlightBonyaMoves();
+  if (tutorialStep) {
+    speechEl.textContent = tutorialMessages[tutorialStep - 1];
+    if (tutorialStep === 3) waitBtn.classList.add('tutorial-pulse');
+    if (tutorialStep === 4) {
+      cellEls[0].forEach((cell, col) => {
+        if (isDark(0, col)) cell.classList.add('tutorial-pulse');
+      });
+      tutorialStep = 0;
+    }
+  } else {
+    updateContextSpeech();
+  }
+  updateWaitButton();
+}
+
 function startGame() {
+  tutorialStep = totalGames === 0 ? 1 : 0;
   clearTimeout(aiTimer);
   clearTimeout(captureTimer);
   clearTimeout(toastTimer);
@@ -666,7 +698,8 @@ function startGame() {
   pieceEls.bonya.classList.remove('caught');
   highlightBonyaMoves();
 
-  say('start');
+  if (tutorialStep) speechEl.textContent = tutorialMessages[0];
+  else say('start');
   updateStatusCard();
   updateWaitButton();
 }
@@ -734,13 +767,13 @@ function handlePlayerMove(move) {
   }
 
   state.turn = 'vacuum';
-  updateContextSpeech();
+  if (!tutorialStep) updateContextSpeech();
   updateWaitButton();
   aiTimer = setTimeout(makeAiMove, 520);
 }
 
 // Ход компьютера: сначала проверяем неосторожную Боню, потом убираем пыль.
-function makeAiMove() {
+function makeAiMove(waited = false) {
   if (!state || state.over || state.turn !== 'vacuum') return;
 
   // 1. Боня стоит на диагонали от пылесоса. Наезд — только если рядом ровно один.
@@ -770,10 +803,7 @@ function makeAiMove() {
   const move = chooseVacuumMove(state);
   if (!move) {
     // Теоретически возможно только если все клетки вокруг заняты фишками.
-    state.turn = 'bonya';
-    highlightBonyaMoves();
-    updateContextSpeech();
-    updateWaitButton();
+    resumePlayerTurn(waited);
     return;
   }
 
@@ -792,10 +822,7 @@ function makeAiMove() {
     return;
   }
 
-  state.turn = 'bonya';
-  highlightBonyaMoves();
-  updateContextSpeech();
-  updateWaitButton();
+  resumePlayerTurn(waited);
 }
 
 // Полное скрытие сцены — только при старте новой партии.
@@ -865,6 +892,7 @@ function endFinale() {
 function finishGame(isWin, reason) {
   if (!state || state.over) return;
   state.over = true;
+  tutorialStep = 0;
   clearTimeout(aiTimer);
   clearTimeout(captureTimer);
   clearHighlights();
@@ -961,6 +989,7 @@ function chooseVacuumMove(s) {
 board.addEventListener('click', (event) => {
   const cell = event.target.closest('.cell');
   if (!cell || inputLocked || !state || state.over || state.turn !== 'bonya') return;
+  if (tutorialStep === 1 && !cell.classList.contains('tutorial-pulse')) return;
 
   const r = Number(cell.dataset.row);
   const c = Number(cell.dataset.col);
@@ -1027,11 +1056,11 @@ if (finaleSaveBtn) {
 waitBtn.addEventListener('click', () => {
   if (waitBtn.disabled || !state || state.over || state.turn !== 'bonya') return;
 
-  say('wait');          // реплика хозяйки остаётся в облачке
+  if (!tutorialStep) say('wait');
   clearHighlights();
   state.turn = 'vacuum';
   updateWaitButton();
-  aiTimer = setTimeout(makeAiMove, 520);
+  aiTimer = setTimeout(makeAiMove, 520, true);
 });
 
 rankToast.addEventListener('click', () => {
@@ -1079,7 +1108,8 @@ resetStatsBtn.addEventListener('click', () => {
   totalGames = 0;
   wins = 0;
   saveStats();
-  updateStatusCard();
+  inputLocked = gameScreen.classList.contains('appearing');
+  startGame();
 });
 
 const shareRankBtn = document.getElementById('shareRankBtn');

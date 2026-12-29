@@ -439,6 +439,17 @@ button { font-family: inherit; }
 
 .cell:focus-visible { box-shadow: inset 0 0 0 3px var(--pink-dark); }
 
+.tutorial-pulse {
+  outline: 3px solid #D83B73;
+  outline-offset: -3px;
+  animation: tutorial-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes tutorial-pulse {
+  from { box-shadow: inset 0 0 4px #D83B7340, 0 0 3px #D83B7333; }
+  to   { box-shadow: inset 0 0 16px #D83B73CC, 0 0 14px #D83B7399; }
+}
+
 @keyframes dot-pulse {
   0%, 100% { opacity: 0.55; transform: translate(-50%, -50%) scale(0.85); }
   50%      { opacity: 1;    transform: translate(-50%, -50%) scale(1.15); }
